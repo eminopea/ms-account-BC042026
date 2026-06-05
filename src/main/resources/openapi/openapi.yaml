@@ -1,0 +1,175 @@
+openapi: 3.0.3
+
+info:
+  title: ms-account API
+  version: 1.0.0
+  description: Microservicio para gestión de cuentas bancarias (pasivos)
+
+servers:
+  - url: http://localhost:8080
+
+paths:
+
+  /accounts:
+    post:
+      tags: [Accounts]
+      summary: Crear cuenta bancaria
+      operationId: createAccount
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BaseAccountRequest'
+
+      responses:
+        '201':
+          description: Cuenta creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BaseAccountResponse'
+        '400':
+          description: Cuenta no creada con éxito.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BaseAccountResponse'
+
+    get:
+      tags: [Accounts]
+      summary: Obtener cuentas por cliente
+      operationId: getAccountsByCustomer
+      parameters:
+        - name: documentNumber
+          in: query
+          required: true
+          schema:
+            type: string
+
+      responses:
+        '200':
+          description: Lista de cuentas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BaseAccountResponse'
+
+  /accounts/{documentNumber}/balance:
+    get:
+      tags: [Accounts]
+      summary: Obtener saldo de la cuenta
+      operationId: getAccountBalance
+
+      parameters:
+        - name: documentNumber
+          in: path
+          required: true
+          schema:
+            type: string
+
+      responses:
+        '200':
+          description: Saldo disponible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BalanceResponse'
+
+components:
+
+  schemas:
+
+    # ENUMS
+    AccountType:
+      type: string
+      enum: [SAVINGS, CURRENT, FIXED_TERM]
+
+    DocumentType:
+      type: string
+      enum: [DNI, RUC, PASSPORT]
+
+    AccountStatus:
+      type: string
+      enum: [ACTIVE, INACTIVE]
+
+    #   BASE REQUEST (POLIMORFISMO)
+    BaseAccountRequest:
+      type: object
+      required:
+        - documentType
+        - documentNumber
+        - accountType
+
+      discriminator:
+        propertyName: accountType
+        mapping:
+          SAVINGS: '#/components/schemas/SavingsAccountRequest'
+          CURRENT: '#/components/schemas/CurrentAccountRequest'
+          FIXED_TERM: '#/components/schemas/FixedAccountRequest'
+
+      properties:
+        accountType:
+          $ref: '#/components/schemas/AccountType'
+        documentType:
+          $ref: '#/components/schemas/DocumentType'
+        documentNumber:
+          type: string
+        balance:
+          type: number
+          minimum: 0
+
+    #   SAVINGS
+    SavingsAccountRequest:
+      allOf:
+        - $ref: '#/components/schemas/BaseAccountRequest'
+
+    #   CURRENT
+    CurrentAccountRequest:
+      allOf:
+        - $ref: '#/components/schemas/BaseAccountRequest'
+        - type: object
+          properties:
+            maintenanceFee:
+              type: number
+
+    #   FIXED TERM
+    FixedAccountRequest:
+      allOf:
+        - $ref: '#/components/schemas/BaseAccountRequest'
+
+    #   BALANCE RESPONSE
+    BalanceResponse:
+      type: object
+      properties:
+        accountNumber:
+          type: string
+        balance:
+          type: number
+
+    BaseAccountResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccountResponse'
+
+    #   RESPONSE
+    AccountResponse:
+      type: object
+      properties:
+        accountNumber:
+          type: string
+        openedAt:
+          type: string
+          format: date-time
+        accountState:
+          $ref: '#/components/schemas/AccountStatus'
